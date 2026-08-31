@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InsightFlow-AI</title>
+</head>
+
+<body>
+
+    <h1>InsightFlow-AI</h1>
+    <p>AI-powered CI Failure Diagnosis & Self-Correction</p>
+
+    <textarea
+        id="ciLog"
+        rows="15"
+        cols="80"
+        placeholder="Paste your CI failure log here..."
+    ></textarea>
+
+    <br><br>
+
+    <button onclick="analyzeLog()">
+        Analyze Failure
+    </button>
+
+    <div id="result"></div>
+
+    <script>
+        async function analyzeLog() {
+
+            const ciLog = document.getElementById("ciLog").value;
+            const result = document.getElementById("result");
+
+            if (!ciLog.trim()) {
+                result.innerHTML = "<p>Please paste a CI log first.</p>";
+                return;
+            }
+
+            result.innerHTML = "<p>🤖 Agent is analyzing...</p>";
+
+            try {
+                const apiUrl = "http://127.0.0.1:5000/api/analyze";
+
+                const response = await fetch(
+                    apiUrl,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            ci_log: ciLog
+                        })
+                    }
+                );
+
+                let data = null;
+
+                try {
+                    data = await response.json();
+                } catch {
+                    const fallbackText = await response.text();
+                    throw new Error(fallbackText || "Backend returned an invalid response.");
+                }
+
+                if (!response.ok || data.success === false) {
+                    const message = data && (data.error || data.message || data.diagnosis)
+                        ? (data.error || data.message || data.diagnosis)
+                        : "Backend processing failed.";
+                    throw new Error(message);
+                }
+
+                result.innerHTML = `
+                    <h2>Result</h2>
+                    <p><strong>Success:</strong> ${data.success}</p>
+                    <p><strong>Attempts:</strong> ${data.attempts}</p>
+
+                    <h3>Diagnosis</h3>
+                    <pre>${data.diagnosis || "No diagnosis available"}</pre>
+
+                    <h3>Fix</h3>
+                    <pre>${JSON.stringify(data.fix, null, 2)}</pre>
+                `;
+
+            } catch (error) {
+
+                result.innerHTML =
+                    `<p>❌ ${error.message || "Could not connect to backend."}</p>`;
+
+                console.error(error);
+            }
+        }
+    </script>
+
+</body>
+</html>
